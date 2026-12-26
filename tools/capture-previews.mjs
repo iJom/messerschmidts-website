@@ -9,7 +9,7 @@
 //     e-mail or touch payments.
 //  2. Creates a demo organisation with the demo loader (`eam.manage create-demo`) and turns
 //     on all three apps for it, the same as the console's NEW DEMO.
-//  3. Activates one client device and signs in with the demo's own sample account
+//  3. Signs in with the demo's own sample account (6.0.0: the sign-in registers the browser)
 //     (admin@<code>.example), on localhost only.
 //  4. Opens 9 screens (3 per app) in headless Chrome at 1280x800 @2x. Before each shot it
 //     blurs every place the demo organisation's name, the signed-in user's name and any
@@ -59,7 +59,7 @@ const APPS = {
 };
 const PICK_SITE = (re) => `(() => { const sel = [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => ${re}.test(o.textContent))); if (!sel) return 'no picker'; const o = [...sel.options].find((x) => ${re}.test(x.textContent)); sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); return o.textContent })()`;
 const PLAN = [
-  { app: "eam", file: "eam-dashboard", url: "/#/dashboard", wait: 7000, title: "Operations dashboard",
+  { app: "eam", file: "eam-dashboard", url: "/#/dashboard", wait: 7000, to: "^Live AC Output", off: 108, title: "Operations dashboard",
     alt: "Screenshot with sample data: the Maintenance operations dashboard of a demo company's sample solar plant, with live AC output and irradiance, open and overdue work orders, active alarms, MTTR and preventive jobs to dispatch, OEE and availability gauges, open work by priority and asset health by tier." },
   { app: "eam", file: "eam-workorders", url: "/#/corrective", wait: 4000, title: "Corrective work orders",
     alt: "Screenshot with sample data: the Maintenance corrective maintenance list with tabs for open, high-priority and completed work orders, and sample jobs such as an inverter cooling fan failure raised by an IoT alarm and a string inverter fault reported by QR scan, each with its source, priority, status and due date." },
@@ -73,11 +73,11 @@ const PLAN = [
   { app: "safety", file: "safety-idcards", url: "/hse/#/competency", wait: 4000, keepModal: true,
     act: "(() => { const b = document.querySelector('[data-act=pp-card]'); if (!b) return 'none'; b.click(); return 'ok' })()", actWait: 4000, title: "Worker ID card",
     alt: "Screenshot with sample data: the Safety ID card editor for a sample cleaning-crew worker of a sample subcontractor, marked valid, showing the printable front with photo and the back with emergency contact, fit-to-work date and QR code for the gate." },
-  { app: "construction", file: "construction-scurve", url: "/hse/construction.html#/cx/dashboard", boot: 15000, wait: 6000, prep: PICK_SITE("/PHASE 2/"), to: "^S-CURVE", off: 140, title: "Progress S-curve",
+  { app: "construction", file: "construction-scurve", url: "/hse/construction.html#/cx/dashboard", boot: 15000, wait: 6000, prep: PICK_SITE("/PHASE 2/"), to: "^S-Curve: Planned vs Actual", off: 120, title: "Progress S-curve",
     alt: "Screenshot with sample data: the Construction dashboard S-curve of a sample solar farm project, planned against actual monthly progress with a revised line after the data date, and the earned value figures below it with SPI, CPI, budget at completion in pesos and the forecast finish against the planned finish." },
-  { app: "construction", file: "construction-transmittals", url: "/hse/construction.html#/cx/transmittals", wait: 4000, to: "REPLIES ARE OVERDUE", off: 135, title: "Transmittals and correspondence",
+  { app: "construction", file: "construction-transmittals", url: "/hse/construction.html#/cx/transmittals", wait: 4000, to: "REPL(Y IS|IES ARE) OVERDUE", off: 135, title: "Transmittals and correspondence",
     alt: "Screenshot with sample data: the Construction transmittals and correspondence register with an alert for overdue replies, counters for open items, documents awaiting review and transmittals, and sample transmittals for a method statement and the issued-for-construction drawings of footings and columns." },
-  { app: "construction", file: "construction-deliveries", url: "/hse/construction.html#/cx/deliveries", wait: 4000, to: "^MESSERSCHMIDTS CONSTRUCTION · DELIVERY", off: 135, title: "Site deliveries",
+  { app: "construction", file: "construction-deliveries", url: "/hse/construction.html#/cx/deliveries", wait: 4000, to: "Delivery Tracking & Site Delivery", off: 135, title: "Site deliveries",
     alt: "Screenshot with sample data: the Construction delivery board moving sample deliveries of rebar, ready-mix concrete and main switchgear from scheduled to inspected and stored, with late deliveries flagged, and crane bookings with a tower crane clash beside the laydown yard allocation." },
 ];
 
@@ -113,22 +113,41 @@ function manage(...a) {
 log("server data", DATA);
 manage("init-server");
 manage("create-demo", CODE);
-const en = spawnSync(PY, ["-c", `from eam.db import session\nwith session() as db: db.x("UPDATE tenants SET apps = 'all' WHERE code = ?", ${JSON.stringify(CODE)})`], { cwd: SERVER, env, encoding: "utf8" });
-if (en.status !== 0) throw new Error("could not enable all apps: " + en.stderr);
+// 6.0.0: all modules on, the Safety/Construction sample projects loaded (as on first open), and sample numbering codes
+// (owner SMP, EPC SEPC, one site code per site/project) so the Admins' "numbering is not set up" banner does not cover the screens.
+const SETUP = [
+  "import json",
+  "from eam.db import session",
+  "from eam import doc_numbers as d, hse_store",
+  "with session() as db:",
+  `    tid = db.val("SELECT id FROM tenants WHERE code = ?", ${JSON.stringify(CODE)})`,
+  "    db.x(\"UPDATE tenants SET apps = 'all' WHERE id = ?\", tid)",
+  "    hse_store._seed_if_demo(db, tid)",
+  "    db.x('DELETE FROM settings WHERE tenant_id = ? AND key = ?', tid, d.OWNER_SETTING)",
+  "    db.insert('settings', {'tenant_id': tid, 'key': d.OWNER_SETTING, 'value': 'SMP', 'updated_at': d.now()})",
+  "    db.x('UPDATE sites SET epc_code = ? WHERE tenant_id = ?', 'SEPC', tid)",
+  "    for r in db.q(\"SELECT id, data FROM hse_rows WHERE tenant_id = ? AND entity = 'projects' AND deleted = 0\", tid):",
+  "        j = json.loads(r['data']); c = j.get('code', '')",
+  "        j['site_code'] = {'SITE-A-PH1': 'SA1', 'SITE-A-PH2': 'SA2'}.get(c) or ''.join(ch for ch in c if ch.isalnum())[:6]; j['epc_code'] = 'SEPC'",
+  "        db.x(\"UPDATE hse_rows SET data = ? WHERE tenant_id = ? AND entity = 'projects' AND id = ?\", json.dumps(j), tid, r['id'])",
+  "    bad = [s['name'] for s in d.sites_view(db, tid) if not s['ready']]",
+  "    print('not ready:', bad) if bad else None",
+].join("\n");
+const en = spawnSync(PY, ["-c", SETUP], { cwd: SERVER, env, encoding: "utf8" });
+if ((en.stdout || "").trim()) log(en.stdout.trim());
+if (en.status !== 0) throw new Error("could not prepare the demo: " + en.stderr);
 server = spawn(PY, ["-m", "uvicorn", "eam.main:app", "--host", "127.0.0.1", "--port", String(PORT)], { cwd: SERVER, env, stdio: "ignore" });
 for (let i = 0; ; i++) { try { if ((await fetch(BASE + "/")).ok) break; } catch {} if (i > 240) throw new Error("server did not start"); await sleep(500); }
 log("server up on", BASE);
 
-// ---------- 2. Device activation and the demo's sample accounts ----------
+// ---------- 2. The demo's sample accounts ----------
 const api = async (method, p, body, tok) => { const r = await fetch(BASE + p, { method, headers: { "Content-Type": "application/json", ...(tok ? { Authorization: "Bearer " + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); let j = null; try { j = await r.json(); } catch {} return [r.status, j]; };
 const txt = fs.readFileSync(path.join(DATA, "secrets", `demo-${CODE}.txt`), "utf8");
-const code = (txt.match(/Client activation code[^\n]*\n(\S+)/) || [])[1];
 const users = {}; for (const m of txt.matchAll(/^\s+(\w+)\s+(\S+@\S+\.example)\s+(\S+)\s*$/gm)) users[m[2]] = m[3];
-if (!code || !users[WHO]) throw new Error("demo activation code or sample account not found");
-const [sa, dev] = await api("POST", "/api/activation/client", { token: code, device_name: "website-previews" });
-if (sa >= 300) throw new Error("activation failed " + sa);
+if (!users[WHO]) throw new Error("demo sample account not found");
+// 6.0.0: no activation code; the browser's first sign-in registers the device (answer.device).
 const me = { name: "", email: WHO };
-const DEVICE = { device_id: dev.device_id, device_secret: dev.device_secret, tenant_id: dev.tenant_id, tenant_code: CODE, company_name: dev.company_name || "Demo Company", kind: "client" };
+const DEVICE = { company_name: "Demo Company" };
 
 // ---------- 3. Headless Chrome over CDP ----------
 chrome = spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${PROFILE}`, "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--hide-scrollbars", "--lang=en-GB", "--window-size=1280,800", "about:blank"], { stdio: "ignore" });
@@ -151,12 +170,13 @@ await cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, devi
 await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 
 await cdp("Page.navigate", { url: BASE + "/" }); await sleep(1500);
-const st = await js(`(async () => { localStorage.clear(); sessionStorage.clear(); const dev = ${JSON.stringify(DEVICE)}; localStorage.setItem('eam.device', JSON.stringify(dev));
-  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: ${JSON.stringify(WHO)}, password: ${JSON.stringify(users[WHO])}, device_id: dev.device_id, device_secret: dev.device_secret }) });
-  const j = await r.json(); localStorage.setItem('eam.session', JSON.stringify(j)); const u = j.user || j; return JSON.stringify({ s: r.status, n: u.full_name || u.name || u.display_name || '' }) })()`);
+const st = await js(`(async () => { localStorage.clear(); sessionStorage.clear();
+  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: ${JSON.stringify(WHO)}, password: ${JSON.stringify(users[WHO])}, device_name: 'website-previews' }) });
+  const j = await r.json(); const { device, ...s } = j; if (device) localStorage.setItem('eam.device', JSON.stringify(device)); localStorage.setItem('eam.session', JSON.stringify(s));
+  const u = s.user || s; return JSON.stringify({ s: r.status, n: u.full_name || u.name || u.display_name || '', c: (device || {}).company_name || '' }) })()`);
 const stj = JSON.parse(st || "{}");
 if (stj.s !== 200) throw new Error("sign-in failed " + stj.s);
-me.name = stj.n;
+me.name = stj.n; if (stj.c) DEVICE.company_name = stj.c;
 log("signed in as", WHO);
 
 const CLOSE = (keep) => `(() => { let n = 0; ${keep ? "" : "[...document.querySelectorAll('button')].filter((b) => /^(CLOSE|DISMISS|GOT IT|LATER|NOT NOW)$/i.test(b.textContent.trim()) && b.offsetParent).forEach((b) => { b.click(); n++ });"}
