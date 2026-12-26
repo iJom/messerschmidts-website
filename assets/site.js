@@ -1,4 +1,4 @@
-/* Messerschmidts marketing site - shared script.
+/* Messerschmidts Platform marketing site - shared script.
    No dependencies, no trackers. Everything degrades to static content without JS. */
 (function () {
   'use strict';
@@ -108,84 +108,112 @@
     });
   }
 
-  /* ---------- Live plans ---------- */
-  var APP_LABEL = { safety: 'Messerschmidts Safety', eam: 'Messerschmidts EAM' };
+  /* ---------- The price list (Messerschmidts Platform 6.0.0) ----------
+     The website shows the app's own price list (server: eam/pricing.py PRICES), the figures the bill lines use.
+     Every figure on a page is an element with data-price="<path in PRICES>" (shown as ₱) or
+     data-pcount="<path>" (a plain number; data-count is the counter animation), written into the HTML.
+     GET {API}/api/platform/pricing/public answers {currency, period, year_months, note, prices: PRICES, lines: [...]};
+     its prices replace the static figures. If the request fails, times out (6 s) or returns something unexpected,
+     the static figures stay (they are the same list). Worked examples (data-example-total / data-example-count)
+     and the estimators are computed from the same list, by the bill's rules. */
+  var PRICES = null;
 
-  function validPlan(p) {
-    return p && typeof p === 'object' &&
-      (p.app === 'safety' || p.app === 'eam') &&
-      typeof p.name === 'string' && p.name.length > 0;
+  function at(obj, path) {
+    return String(path).split('.').reduce(function (o, k) {
+      return o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined;
+    }, obj);
+  }
+  function put(obj, path, v) {
+    var keys = String(path).split('.');
+    var o = obj;
+    keys.slice(0, -1).forEach(function (k) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; });
+    o[keys[keys.length - 1]] = v;
+  }
+  function figure(t) {
+    var s = String(t || '');
+    var v = Number(s.replace(/[^0-9.]/g, ''));
+    return s.replace(/[^0-9]/g, '') && isFinite(v) ? v : undefined;
+  }
+  // The page's own (static) figures as a price list, so the estimators work without the server.
+  function staticPrices() {
+    var out = {};
+    doc.querySelectorAll('[data-price],[data-pcount]').forEach(function (n) {
+      var path = n.getAttribute('data-price') || n.getAttribute('data-pcount');
+      var v = figure(n.textContent);
+      if (v !== undefined && at(out, path) === undefined) put(out, path, v);
+    });
+    return out;
+  }
+  function n0(v, d) { v = Number(v); return isFinite(v) ? v : d; }
+
+  var EXAMPLES = {
+    // one Maintenance site with 14 users
+    'eam-extra': function (P) { return Math.max(0, 14 - n0(at(P, 'eam.users'), 0)); },
+    'eam': function (P) { return n0(at(P, 'eam.site'), 0) + EXAMPLES['eam-extra'](P) * n0(at(P, 'eam.extra_user'), 0); },
+    // two Construction sites, and three
+    'construction': function (P) { return n0(at(P, 'construction.first_site'), 0) + n0(at(P, 'construction.extra_site'), 0); },
+    'construction-3': function (P) { return n0(at(P, 'construction.first_site'), 0) + 2 * n0(at(P, 'construction.extra_site'), 0); },
+    // one Safety site: 10 users, PCO (2 users), Health & Emergency (5 users), Security (15 guards), 4 subcontractors
+    'safety-premium': function (P) { return Math.max(10, n0(at(P, 'safety.premium_min_users'), 0)) * n0(at(P, 'safety.premium_user'), 0); },
+    'safety-parts': function (P) {
+      return 10 * n0(at(P, 'safety.core_user'), 0) + n0(at(P, 'safety.pco'), 0) + n0(at(P, 'safety.he'), 0) + n0(at(P, 'safety.security'), 0);
+    },
+    'safety': function (P) {
+      return Math.min(EXAMPLES['safety-premium'](P), EXAMPLES['safety-parts'](P)) + 4 * n0(at(P, 'safety.subcontractor'), 0);
+    }
+  };
+
+  function showPrices(P) {
+    doc.querySelectorAll('[data-price]').forEach(function (n) {
+      var v = at(P, n.getAttribute('data-price'));
+      if (typeof v === 'number' && isFinite(v)) n.textContent = peso(v);
+    });
+    doc.querySelectorAll('[data-pcount]').forEach(function (n) {
+      var v = at(P, n.getAttribute('data-pcount'));
+      if (typeof v === 'number' && isFinite(v)) n.textContent = String(v);
+    });
+    doc.querySelectorAll('[data-example-total],[data-example-count]').forEach(function (n) {
+      var key = n.getAttribute('data-example-total') || n.getAttribute('data-example-count');
+      if (!EXAMPLES[key]) return;
+      var v = EXAMPLES[key](P);
+      if (isFinite(v)) n.textContent = n.hasAttribute('data-example-total') ? peso(v) : String(v);
+    });
   }
 
-  function renderPlan(p, compact) {
-    var card = el('article', { 'class': 'plan' });
-    if (p.app === 'safety' && Number(p.price_php) > 0 && !compact) card.classList.add('featured');
-    card.appendChild(el('p', { 'class': 'app-name' }, APP_LABEL[p.app]));
-    card.appendChild(el('h3', null, p.name));
-
-    var price = el('div', { 'class': 'price' });
-    var hasPrice = typeof p.price_php === 'number' && isFinite(p.price_php);
-    if (hasPrice) {
-      price.appendChild(el('span', { 'class': 'amount' }, p.price_php === 0 ? '₱0' : peso(p.price_php)));
-      var per = p.unit === 'org' ? 'per organisation / month' : 'per user / month';
-      price.appendChild(el('span', { 'class': 'per' }, per));
-    } else {
-      price.appendChild(el('span', { 'class': 'soon' }, 'Coming soon'));
-    }
-    card.appendChild(price);
-
-    // Organisation plans (e.g. EAM Standard): users included and price per extra user.
-    var included = Number(p.included_users);
-    var hasIncluded = typeof p.included_users === 'number' && isFinite(included) && included > 0;
-    var hasExtra = typeof p.extra_user_php === 'number' && isFinite(p.extra_user_php) && p.extra_user_php > 0;
-    if (hasIncluded || hasExtra) {
-      var orgLines = [];
-      if (hasIncluded) orgLines.push('Up to ' + included.toLocaleString('en-PH') + ' users included.');
-      if (hasExtra) orgLines.push(peso(p.extra_user_php) + ' per additional user / month.');
-      card.appendChild(el('p', { 'class': 'plan-extra' }, orgLines.join(' ')));
-    }
-
-    var trial = Number(p.trial_days);
-    var shown = trialText(p.app, 'day');
-    if (shown) {
-      card.appendChild(el('p', { 'class': 'sub' }, shown + ' free trial for a new organisation that picks ' + (p.app === 'safety' ? 'Safety' : p.app === 'eam' ? 'EAM' : 'this app') + ' at sign-up'));
-    }
-    if (typeof p.description === 'string' && p.description) {
-      card.appendChild(el('p', { 'class': 'sub' }, p.description));
-    }
-    if (typeof p.subcon_price_php === 'number' && isFinite(p.subcon_price_php)) {
-      card.appendChild(el('p', { 'class': 'plan-extra' },
-        'Invited subcontractor account: ' + peso(p.subcon_price_php) +
-        ' per month when it works only on the site(s) of the account that invited it. A subcontractor account that opens a new site of its own pays the full user price.'));
-    }
-    if (!compact && Array.isArray(p.features) && p.features.length) {
-      var ul = el('ul');
-      p.features.slice(0, 20).forEach(function (f) {
-        // The trial line above comes from TRIALS; skip a server feature that states its own trial length.
-        if (typeof f === 'string' && f && !/\b(free|trial|demo)\b.*\b(month|days?|trial|demo)\b/i.test(f)) ul.appendChild(el('li', null, f));
-      });
-      card.appendChild(ul);
-    }
-    if (p.unit === 'org' && hasPrice) {
-      var quote = el('p', { 'class': 'sub' }, 'Bigger organisation? ');
-      quote.appendChild(el('a', { href: 'mailto:customerservice@messerschmidts.online' }, 'Ask us for a quote'));
-      quote.appendChild(doc.createTextNode('.'));
-      card.appendChild(quote);
-    }
-    var cta;
-    if (hasPrice && p.unit === 'org' && !(trial > 0)) {
-      cta = el('a', { 'class': 'btn btn-primary', href: 'contact.html?topic=' + p.app }, 'Talk to us');
-    } else if (hasPrice) {
-      cta = el('a', { 'class': 'btn btn-primary', href: '/#/account/signup', 'data-app-link': '/#/account/signup' },
-        trial > 0 ? 'Start free demo' : 'Request an account');
-    } else {
-      cta = el('a', { 'class': 'btn btn-secondary', href: 'contact.html' }, 'Talk to us');
-    }
-    card.appendChild(cta);
-    return card;
+  function validPrices(p) {
+    return p && typeof p === 'object' && p.eam && typeof p.eam.site === 'number' && p.construction &&
+      typeof p.construction.first_site === 'number' && p.safety && typeof p.safety.premium_user === 'number';
   }
 
-  /* Payment methods from the server: [{name, kind}], grouped by kind. */
+  function getJson(path) {
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
+    return fetch(meta('msm-api') + path, { headers: { Accept: 'application/json' }, credentials: 'omit', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { clearTimeout(timer); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); },
+        function (e) { clearTimeout(timer); throw e; });
+  }
+
+  function initPrices() {
+    PRICES = staticPrices();
+    if (!doc.querySelector('[data-price],[data-pcount]') || !window.fetch) return;
+    getJson('/api/platform/pricing/public')
+      .then(function (data) {
+        if (!data || !validPrices(data.prices)) return;   // keep the static figures
+        PRICES = data.prices;
+        showPrices(PRICES);
+        updateCalc();
+        updateCalcEam();
+        updateCalcBuild();
+        doc.querySelectorAll('[data-plans-status]').forEach(function (s) {
+          s.textContent = 'Prices shown are the current price list from our server.';
+        });
+      })
+      .catch(function () { /* keep the static figures */ });
+  }
+
+  /* Payment methods from the server: [{name, kind}], grouped by kind (names only). The older plans list
+     (/api/platform/subscriptions/public) is read for these names and the sign-up trial lengths only;
+     prices come from the price list above. */
   var PAY_KINDS = [['ewallet', 'E-wallets:'], ['card', 'Cards:'], ['qr', 'QR:'], ['bank', 'Banks:'], ['crypto', 'Crypto:']];
   function renderPayMethods(methods) {
     if (!Array.isArray(methods) || !methods.length) return;
@@ -209,80 +237,52 @@
     });
   }
 
-  function initPlans() {
-    var targets = doc.querySelectorAll('[data-plans]');
-    if ((!targets.length && !doc.querySelector('[data-live-price]') && !doc.querySelector('[data-pay-methods]')) || !window.fetch) return;
-    var url = meta('msm-api') + '/api/platform/subscriptions/public';
-    var ctrl = window.AbortController ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 6000);
-    fetch(url, { headers: { Accept: 'application/json' }, credentials: 'omit', signal: ctrl ? ctrl.signal : undefined })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  function initPayMethods() {
+    if ((!doc.querySelector('[data-pay-methods]') && !doc.querySelector('[data-trial]')) || !window.fetch) return;
+    getJson('/api/platform/subscriptions/public')
       .then(function (data) {
-        clearTimeout(timer);
-        if (data && typeof data === 'object') renderPayMethods(data.payment_methods);
-        var plans = data && Array.isArray(data.plans) ? data.plans.filter(validPlan) : [];
-        applyServerTrials(data, plans);
-        if (!plans.length) return;
-        targets.forEach(function (t) {
-          var app = t.getAttribute('data-plans');
-          var compact = t.hasAttribute('data-compact');
-          var mine = plans.filter(function (p) { return p.app === app; });
-          if (!mine.length) return; // keep static content
-          while (t.firstChild) t.removeChild(t.firstChild);
-          mine.forEach(function (p) { t.appendChild(renderPlan(p, compact)); });
-          t.classList.toggle('three', mine.length >= 3);
-          t.setAttribute('data-live', 'true');
-        });
-        doc.querySelectorAll('[data-plans-status]').forEach(function (s) {
-          s.textContent = 'Prices shown are the current prices from our server.';
-        });
-        // Single price figures (e.g. the Home summary).
-        doc.querySelectorAll('[data-live-price]').forEach(function (n) {
-          var app = n.getAttribute('data-live-price');
-          var p = plans.filter(function (x) { return x.app === app && typeof x.price_php === 'number' && x.price_php > 0; })[0];
-          if (p) n.textContent = peso(p.price_php);
-        });
-        // Keep calculator in step with the live Safety price.
-        var safety = plans.filter(function (p) { return p.app === 'safety' && typeof p.price_php === 'number' && p.price_php > 0; })[0];
-        if (safety) {
-          var calc = doc.getElementById('calc');
-          if (calc) {
-            calc.setAttribute('data-user', String(safety.price_php));
-            if (typeof safety.subcon_price_php === 'number') calc.setAttribute('data-subcon', String(safety.subcon_price_php));
-            updateCalc();
-          }
-        }
-        // Keep the EAM estimator in step with the live organisation plan.
-        var eam = plans.filter(function (p) { return p.app === 'eam' && p.unit === 'org' && typeof p.price_php === 'number' && p.price_php > 0; })[0];
-        var calcEam = doc.getElementById('calc-eam');
-        if (eam && calcEam) {
-          calcEam.setAttribute('data-base', String(eam.price_php));
-          if (typeof eam.included_users === 'number') calcEam.setAttribute('data-included', String(eam.included_users));
-          if (typeof eam.extra_user_php === 'number') calcEam.setAttribute('data-extra', String(eam.extra_user_php));
-          updateCalcEam();
-        }
-        initAppLinks();
+        if (!data || typeof data !== 'object') return;
+        renderPayMethods(data.payment_methods);
+        applyServerTrials(data, Array.isArray(data.plans) ? data.plans : []);
       })
-      .catch(function () { clearTimeout(timer); /* keep static content */ });
+      .catch(function () { /* keep the static list */ });
   }
 
-  /* ---------- Pricing calculator ---------- */
+  /* ---------- Estimators (the same rules as the bill: eam/pricing.py quote) ---------- */
   function num(id) {
     var i = doc.getElementById(id);
     var v = i ? parseInt(i.value, 10) : 0;
     return isFinite(v) && v > 0 ? Math.min(v, 100000) : 0;
   }
+  function ticked(id) { var i = doc.getElementById(id); return !!(i && i.checked); }
+  function p(path) { return n0(at(PRICES, path), 0); }
+  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+  // Safety, one site: the LOWER of Premium (every part, minimum users) or the parts bought alone; subcontractors on top.
+  // A Construction site: Safety is included (₱0) for the project's own users and invited subcontractors.
   function updateCalc() {
     var calc = doc.getElementById('calc');
-    if (!calc) return;
-    var user = numOr(calc.getAttribute('data-user'), 1000);
-    var sub = numOr(calc.getAttribute('data-subcon'), 100);
-    var u = num('calc-users'), s = num('calc-sub-same'), o = num('calc-sub-other');
-    var lines = [
-      [u + ' user' + (u === 1 ? '' : 's') + ' × ' + peso(user), u * user],
-      [s + ' subcontractor account' + (s === 1 ? '' : 's') + ', your site(s) × ' + peso(sub), s * sub],
-      [o + ' subcontractor account' + (o === 1 ? '' : 's') + ', own site × ' + peso(user), o * user]
-    ];
+    if (!calc || !PRICES) return;
+    var u = num('calc-users'), s = num('calc-subs');
+    var lines;
+    if (ticked('calc-cx')) {
+      lines = [['Safety on a Construction site, ' + plural(u, 'user') + ' (included)', 0],
+        [plural(s, 'invited subcontractor') + ' (included)', 0]];
+    } else {
+      var guards = ticked('calc-sec') ? num('calc-guards') : 0;
+      var guardExtra = Math.max(0, guards - p('safety.guards')) * p('safety.extra_guard');
+      var min = p('safety.premium_min_users');
+      var premium = Math.max(u, min) * p('safety.premium_user') + guardExtra;
+      var parts = u * p('safety.core_user');
+      if (ticked('calc-pco')) parts += p('safety.pco') + Math.max(0, num('calc-pco-users') - p('safety.pco_users')) * p('safety.extra_part_user');
+      if (ticked('calc-he')) parts += p('safety.he') + Math.max(0, num('calc-he-users') - p('safety.he_users')) * p('safety.extra_part_user');
+      if (ticked('calc-sec')) parts += p('safety.security') + guardExtra;
+      var premiumWins = premium < parts;
+      lines = [
+        ['Premium, every part (' + Math.max(u, min) + ' × ' + peso(p('safety.premium_user')) + (guardExtra ? ' + extra guards' : '') + ')' + (premiumWins ? ', billed' : ''), premiumWins ? premium : 0, premium],
+        ['Parts bought alone' + (premiumWins ? '' : ', billed'), premiumWins ? 0 : parts, parts],
+        [plural(s, 'invited subcontractor') + ' × ' + peso(p('safety.subcontractor')), s * p('safety.subcontractor')]
+      ];
+    }
     renderCalc('calc-lines', 'calc-total', lines);
   }
   function renderCalc(listId, totalId, lines) {
@@ -292,7 +292,7 @@
       lines.forEach(function (l) {
         var li = el('li');
         li.appendChild(el('span', null, l[0]));
-        li.appendChild(el('strong', null, peso(l[1])));
+        li.appendChild(el('strong', null, peso(l.length > 2 ? l[2] : l[1])));
         list.appendChild(li);
       });
     }
@@ -300,33 +300,30 @@
     var out = doc.getElementById(totalId);
     if (out) out.textContent = peso(total);
   }
-  // EAM: one price per organisation with users included, plus a price per extra user.
+  // Maintenance (CMMS): a price per site with users included, plus a price per extra user at that site.
   function updateCalcEam() {
     var calc = doc.getElementById('calc-eam');
-    if (!calc) return;
-    var base = numOr(calc.getAttribute('data-base'), 20000);
-    var included = numOr(calc.getAttribute('data-included'), 25);
-    var extra = numOr(calc.getAttribute('data-extra'), 750);
-    var u = num('calc-eam-users');
+    if (!calc || !PRICES) return;
+    var sites = num('calc-eam-sites'), u = num('calc-eam-users');
+    var included = p('eam.users');
     var more = Math.max(0, u - included);
     renderCalc('calc-eam-lines', 'calc-eam-total', [
-      ['Organisation, up to ' + included + ' users', base],
-      [more + ' additional user' + (more === 1 ? '' : 's') + ' × ' + peso(extra), more * extra]
+      [plural(sites, 'site') + ' × ' + peso(p('eam.site')) + ' (' + included + ' users included at each)', sites * p('eam.site')],
+      [sites + ' × ' + plural(more, 'extra user') + ' × ' + peso(p('eam.extra_user')), sites * more * p('eam.extra_user')]
     ]);
   }
-  // Construction: the organisation and its first site, plus a price per additional site.
+  // Construction: the first site, plus a price per extra site; Safety included for the project's own users.
   var PIN_MAX = 12;
   var lastSites = 0;
   function updateCalcBuild() {
     var calc = doc.getElementById('calc-build');
-    if (!calc) return;
-    var base = numOr(calc.getAttribute('data-base'), 50000);
-    var site = numOr(calc.getAttribute('data-site'), 15000);
+    if (!calc || !PRICES) return;
     var n = Math.max(1, Math.min(num('calc-build-sites'), 200));
     var more = n - 1;
     renderCalc('calc-build-lines', 'calc-build-total', [
-      ['Organisation and its first site', base],
-      [more + ' additional site' + (more === 1 ? '' : 's') + ' × ' + peso(site), more * site]
+      ['First Construction site', p('construction.first_site')],
+      [plural(more, 'extra site') + ' × ' + peso(p('construction.extra_site')), more * p('construction.extra_site')],
+      ['Safety (HSSE) for the project’s own users and invited subcontractors (included)', 0]
     ]);
     var pins = doc.getElementById('calc-build-pins');
     if (pins) {
@@ -360,11 +357,13 @@
   }
 
   function initCalc() {
+    if (!PRICES) PRICES = staticPrices();
     initCalcBuild();
     var calc = doc.getElementById('calc');
     if (calc) {
       calc.hidden = false;
       calc.addEventListener('input', updateCalc);
+      calc.addEventListener('change', updateCalc);
       updateCalc();
     }
     var calcEam = doc.getElementById('calc-eam');
@@ -376,12 +375,13 @@
   }
 
   /* ---------- Contact form -> mailto ---------- */
-  /* contact.html?topic=eam|safety|construction|pricing|server|support preselects the topic,
+  /* contact.html?topic=eam|safety|construction|modules|pricing|server|support preselects the topic,
      and the demo buttons above the form set it with one tap. */
   var TOPICS = {
-    eam: 'Messerschmidts EAM',
-    safety: 'Messerschmidts Safety demo',
-    construction: 'Messerschmidts Construction demo',
+    eam: 'Maintenance (CMMS)',
+    safety: 'Safety (HSSE) demo',
+    construction: 'Construction',
+    modules: 'Other modules',
     pricing: 'Pricing and payment',
     server: 'Running on our own server',
     support: 'Support'
@@ -896,12 +896,13 @@
     initNav();
     initAppLinks();
     initYear();
+    initPrices();
     initCalc();
     initContact();
     initPrint();
     initFlows();
     initReveal();
-    initPlans();
+    initPayMethods();
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init);
   else init();

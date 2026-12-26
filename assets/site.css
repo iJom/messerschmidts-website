@@ -1427,3 +1427,7 @@ body { background: var(--bg); color: var(--text); }
 @keyframes stripe-march-24 { to { background-position: 33.94px 0; } }
 @keyframes dot-breathe { 50% { transform: scale(1.25); } }
 .motion-off *, .motion-off *::before, .motion-off *::after { animation-play-state: paused !important; }
+
+/* 6.0.0 price list: ticks in the Safety estimator */
+.field .check { display: flex; align-items: center; gap: 10px; font-weight: 700; cursor: pointer; }
+.field .check input { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent, #a3e635); }
