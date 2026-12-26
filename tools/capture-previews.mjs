@@ -53,19 +53,19 @@ if (!CHROME) { console.error("Chrome not found; pass --chrome <path>."); process
 
 // ---------- The 9 screens. Alt texts name only what the demo seed always contains. ----------
 const APPS = {
-  eam: { label: "EAM", short: "Assets, PM and work orders" },
+  eam: { label: "Maintenance", short: "Assets, PM and work orders" },
   safety: { label: "Safety", short: "Permits, people and gates" },
   construction: { label: "Construction", short: "Project control" },
 };
 const PICK_SITE = (re) => `(() => { const sel = [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => ${re}.test(o.textContent))); if (!sel) return 'no picker'; const o = [...sel.options].find((x) => ${re}.test(x.textContent)); sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); return o.textContent })()`;
 const PLAN = [
   { app: "eam", file: "eam-dashboard", url: "/#/dashboard", wait: 7000, title: "Operations dashboard",
-    alt: "Screenshot with sample data: the EAM operations dashboard of a demo company's sample solar plant, with live AC output and irradiance, open and overdue work orders, active alarms, MTTR and preventive jobs to dispatch, OEE and availability gauges, open work by priority and asset health by tier." },
+    alt: "Screenshot with sample data: the Maintenance operations dashboard of a demo company's sample solar plant, with live AC output and irradiance, open and overdue work orders, active alarms, MTTR and preventive jobs to dispatch, OEE and availability gauges, open work by priority and asset health by tier." },
   { app: "eam", file: "eam-workorders", url: "/#/corrective", wait: 4000, title: "Corrective work orders",
-    alt: "Screenshot with sample data: the EAM corrective maintenance list with tabs for open, high-priority and completed work orders, and sample jobs such as an inverter cooling fan failure raised by an IoT alarm and a string inverter fault reported by QR scan, each with its source, priority, status and due date." },
+    alt: "Screenshot with sample data: the Maintenance corrective maintenance list with tabs for open, high-priority and completed work orders, and sample jobs such as an inverter cooling fan failure raised by an IoT alarm and a string inverter fault reported by QR scan, each with its source, priority, status and due date." },
   { app: "eam", file: "eam-assets", url: "/#/assets", wait: 4000, title: "Asset register",
     act: "(async () => { const sl = (ms) => new Promise((r) => setTimeout(r, ms)); const row = (re) => [...document.querySelectorAll('[data-asset]')].find((e) => re.test(e.textContent)); const s = row(/SYS-IS1/); if (!s) return 'no sys'; s.querySelector('button[aria-label=Expand]')?.click(); await sl(1500); const b = row(/IS1-SINV-01/); if (!b) return 'no inv'; b.click(); return 'ok' })()", actWait: 4000,
-    alt: "Screenshot with sample data: the EAM asset register with the sample plant's hierarchy and Block 1 Inverter Station opened; the detail panel of string inverter IS1-SINV-01 shows its model, commissioning date, health index, remaining life and book value in pesos." },
+    alt: "Screenshot with sample data: the Maintenance asset register with the sample plant's hierarchy and Block 1 Inverter Station opened; the detail panel of string inverter IS1-SINV-01 shows its model, commissioning date, health index, remaining life and book value in pesos." },
   { app: "safety", file: "safety-permits", url: "/hse/#/ptw", boot: 15000, wait: 5000, prep: PICK_SITE("/SITE-A-PH1/"), title: "Live permit-to-work board",
     alt: "Screenshot with sample data: the Safety live permit-to-work board for a sample solar plant, with the zoned site plot plan beside columns for draft, pending approval, approved, active, extended and suspended permits, including a hot work permit for a weld repair and a lifting permit for an inverter module." },
   { app: "safety", file: "safety-myday", url: "/hse/#/myday", wait: 4000, title: "My Day",

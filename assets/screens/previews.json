@@ -4,13 +4,13 @@
   "source": "Messerschmidts 4.20.16 demo organisation with sample data; organisation, user and e-mail blurred",
   "apps": {
     "eam": {
-      "label": "EAM",
+      "label": "Maintenance",
       "short": "Assets, PM and work orders",
       "slides": [
         {
           "file": "eam-dashboard",
           "title": "Operations dashboard",
-          "alt": "Screenshot with sample data: the EAM operations dashboard of a demo company's sample solar plant, with live AC output and irradiance, open and overdue work orders, active alarms, MTTR and preventive jobs to dispatch, OEE and availability gauges, open work by priority and asset health by tier.",
+          "alt": "Screenshot with sample data: the Maintenance operations dashboard of a demo company's sample solar plant, with live AC output and irradiance, open and overdue work orders, active alarms, MTTR and preventive jobs to dispatch, OEE and availability gauges, open work by priority and asset health by tier.",
           "width": 1280,
           "height": 800,
           "captured": "2026-11-09"
@@ -18,7 +18,7 @@
         {
           "file": "eam-workorders",
           "title": "Corrective work orders",
-          "alt": "Screenshot with sample data: the EAM corrective maintenance list with tabs for open, high-priority and completed work orders, and sample jobs such as an inverter cooling fan failure raised by an IoT alarm and a string inverter fault reported by QR scan, each with its source, priority, status and due date.",
+          "alt": "Screenshot with sample data: the Maintenance corrective maintenance list with tabs for open, high-priority and completed work orders, and sample jobs such as an inverter cooling fan failure raised by an IoT alarm and a string inverter fault reported by QR scan, each with its source, priority, status and due date.",
           "width": 1280,
           "height": 800,
           "captured": "2026-11-09"
@@ -26,7 +26,7 @@
         {
           "file": "eam-assets",
           "title": "Asset register",
-          "alt": "Screenshot with sample data: the EAM asset register with the sample plant's hierarchy and Block 1 Inverter Station opened; the detail panel of string inverter IS1-SINV-01 shows its model, commissioning date, health index, remaining life and book value in pesos.",
+          "alt": "Screenshot with sample data: the Maintenance asset register with the sample plant's hierarchy and Block 1 Inverter Station opened; the detail panel of string inverter IS1-SINV-01 shows its model, commissioning date, health index, remaining life and book value in pesos.",
           "width": 1280,
           "height": 800,
           "captured": "2026-11-09"
