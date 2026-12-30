@@ -8,13 +8,13 @@
 <meta name="tdm-policy" content="https://messerschmidts.online/terms.html#ai">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Construction | Messerschmidts Platform for Philippine construction sites</title>
-<meta name="description" content="Construction, a module of Messerschmidts Platform: executive dashboard with an S-curve of planned vs actual vs catch-up plan, SPI and CPI, WBS and Gantt with lookaheads, WIR, MIR and T&amp;C inspections, deliveries, document scanning, purchase requests and requests for payment, and turnover to Maintenance. Safety included. &#8369;50,000 a month for the first site, &#8369;15,000 per extra site.">
+<meta name="description" content="Construction, a module of Messerschmidts Platform: executive dashboard with an S-curve of planned vs actual vs catch-up plan, SPI and CPI, WBS and Gantt with lookaheads, WIR, MIR and T&amp;C inspections, deliveries, document scanning, purchase requests and requests for payment, and turnover to Maintenance. Safety included. &#8369;50,000 a month for the first site, &#8369;25,000 per extra site.">
 <link rel="canonical" href="https://messerschmidts.online/construction.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Messerschmidts Platform">
 <meta property="og:locale" content="en_PH">
 <meta property="og:title" content="Construction | Messerschmidts Platform for Philippine construction sites">
-<meta property="og:description" content="Construction, a module of Messerschmidts Platform: executive dashboard with an S-curve of planned vs actual vs catch-up plan, SPI and CPI, WBS and Gantt with lookaheads, WIR, MIR and T&amp;C inspections, deliveries, document scanning, purchase requests and requests for payment, and turnover to Maintenance. Safety included. &#8369;50,000 a month for the first site, &#8369;15,000 per extra site.">
+<meta property="og:description" content="Construction, a module of Messerschmidts Platform: executive dashboard with an S-curve of planned vs actual vs catch-up plan, SPI and CPI, WBS and Gantt with lookaheads, WIR, MIR and T&amp;C inspections, deliveries, document scanning, purchase requests and requests for payment, and turnover to Maintenance. Safety included. &#8369;50,000 a month for the first site, &#8369;25,000 per extra site.">
 <meta property="og:url" content="https://messerschmidts.online/construction.html">
 <meta property="og:image" content="https://messerschmidts.online/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -32,7 +32,7 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/BarlowSemiCondensed-Bold-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v=20">
-<script src="assets/site.js?v=20" defer></script>
+<script src="assets/site.js?v=21" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -83,7 +83,7 @@
     <h1 id="build-title">Construction project control, from the S&#8209;curve to the site gate</h1>
     <p class="hero-short">Project control</p>
     <p class="lead">Plan the work, inspect it, receive the materials and pay for it in one place. Construction is a module of Messerschmidts Platform, beside Maintenance and Safety on the same server, sign-in and data. Safety (HSSE) is included and one switch away, and at handover the project&rsquo;s documents turn over to Maintenance.</p>
-    <p class="hero-price build"><strong><span data-price="construction.first_site">&#8369;50,000</span> per month for the first site</strong>, with a <span data-trial="construction" data-trial-fmt="day">7-day</span> free demo. Each extra site is <span data-price="construction.extra_site">&#8369;15,000</span> a month. Safety (HSSE) is included at &#8369;0 for the project&rsquo;s own users and invited subcontractors.</p>
+    <p class="hero-price build"><strong><span data-price="construction.first_site">&#8369;50,000</span> per month for the first site</strong>, with a <span data-trial="construction" data-trial-fmt="day">7-day</span> free demo. Each extra site is <span data-price="construction.extra_site">&#8369;25,000</span> a month. Safety (HSSE) is included for up to <span data-pcount="construction.safety_users">30</span> Safety users per site, then <span data-price="construction.extra_safety_user">&#8369;300</span> per user.</p>
     <div class="btn-row">
       <a class="btn btn-primary" href="/#/account/signup" data-app-link="/#/account/signup"><span>Start <span data-trial="construction" data-trial-fmt="day">7-day</span> free demo</span></a>
       <a class="btn btn-secondary" href="pricing.html#construction">See Construction prices</a>
@@ -290,7 +290,7 @@
       <div>
         <span class="eyebrow safety">Safety included</span>
         <h2 id="inc-title">Safety (HSSE) is one switch away</h2>
-        <p>Construction runs on the same server, sign-in and data as the Safety (HSSE) module. On a Construction site, Safety is included at &#8369;0 for the project&rsquo;s own users and invited subcontractors, with no Safety minimum, so permits, toolbox talks, man-hours and gates come with the project.</p>
+        <p>Construction runs on the same server, sign-in and data as the Safety (HSSE) module. On a Construction site, Safety is included for up to <span data-pcount="construction.safety_users">30</span> Safety users (own users, field workers and invited subcontractors), with no Safety minimum, so permits, toolbox talks, man-hours and gates come with the project.</p>
         <p class="muted">The LTI-free man-hours on the executive dashboard come from Safety, and deliveries are checked with Safety gate passes.</p>
         <a class="link-arrow" href="safety.html">Explore Safety</a>
       </div>
@@ -299,8 +299,9 @@
           <caption class="visually-hidden">Safety accounts with a Construction subscription</caption>
           <thead><tr><th scope="col">Safety account</th><th scope="col" class="num">Price per month</th></tr></thead>
           <tbody>
-            <tr><td>The project&rsquo;s own users on the site</td><td class="num">&#8369;0</td></tr>
-            <tr><td>Invited subcontractor accounts on the site</td><td class="num">&#8369;0</td></tr>
+            <tr><td>Own users, field workers and invited subcontractors, up to <span data-pcount="construction.safety_users">30</span> per site</td><td class="num">Included</td></tr>
+            <tr><td>Each Safety user over <span data-pcount="construction.safety_users">30</span></td><td class="num"><span data-price="construction.extra_safety_user">&#8369;300</span></td></tr>
+            <tr><td>Site Security, Procurement, Inventory, Document Control, Quality, Contracts, and Finance and Accounting</td><td class="num">Free</td></tr>
             <tr><td>Security Gate account</td><td class="num">Free</td></tr>
           </tbody>
         </table>
@@ -324,14 +325,14 @@
 
 <section class="section" id="price" aria-labelledby="cprice-title">
   <div class="container">
-    <div class="section-head"><span class="eyebrow build">Price</span><h2 id="cprice-title">Per project site: <span data-price="construction.first_site">&#8369;50,000</span> for the first, <span data-price="construction.extra_site">&#8369;15,000</span> for each extra</h2></div>
+    <div class="section-head"><span class="eyebrow build">Price</span><h2 id="cprice-title">Per project site: <span data-price="construction.first_site">&#8369;50,000</span> for the first, <span data-price="construction.extra_site">&#8369;25,000</span> for each extra</h2></div>
     <div class="split top plans build-plan">
       <article class="plan build featured">
         <span class="badge"><span data-trial="construction" data-trial-fmt="day">7-day</span> free demo</span>
         <p class="app-name">Construction</p>
         <h3>Construction</h3>
         <div class="price"><span class="amount" data-price="construction.first_site">&#8369;50,000</span><span class="per">first site / month</span></div>
-        <p class="plan-extra">Each extra site is <span data-price="construction.extra_site">&#8369;15,000</span> a month. Includes Safety (HSSE) for the project&rsquo;s own users and invited subcontractors.</p>
+        <p class="plan-extra">Each extra site is <span data-price="construction.extra_site">&#8369;25,000</span> a month. Includes Safety (HSSE) for up to <span data-pcount="construction.safety_users">30</span> users per site, then <span data-price="construction.extra_safety_user">&#8369;300</span> per user.</p>
         <ul>
           <li>Executive dashboard, progress S-curve and earned value table</li>
           <li>WBS, Gantt and lookaheads</li>
@@ -344,7 +345,7 @@
       </article>
       <div>
         <h3>What the price covers</h3>
-        <p>The first site is the earliest start among your active Construction sites. Each extra site is <span data-price="construction.extra_site">&#8369;15,000</span> a month and starts when it is paid. A site on Maintenance too pays both until turnover. Per month, Non-VAT; a year is billed as <span data-pcount="year_months">11</span> months. New organisations start with a <span data-trial="construction" data-trial-fmt="day">7-day</span> free demo.</p>
+        <p>The first site is the earliest start among your active Construction sites. Each extra site is <span data-price="construction.extra_site">&#8369;25,000</span> a month and starts when it is paid. With 5 or more billed sites, site fees are 10% lower (15% from 10 sites). A site on Maintenance too pays both until turnover. Per month, Non-VAT; a year is billed as <span data-pcount="year_months">11</span> months. New organisations start with a <span data-trial="construction" data-trial-fmt="day">7-day</span> free demo.</p>
         <p>The project&rsquo;s own Safety users and invited subcontractor accounts on the site are included, and Security Gate accounts are free. Other modules, such as Procurement or Document Control, are added per site at their own price.</p>
         <p class="m-0"><a class="link-arrow" href="pricing.html#construction">Prices and an example</a></p>
       </div>

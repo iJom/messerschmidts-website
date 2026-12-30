@@ -258,15 +258,20 @@
   function p(path) { return n0(at(PRICES, path), 0); }
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
   // Safety, one site: the LOWER of Premium (every part, minimum users) or the parts bought alone; subcontractors on top.
-  // A Construction site: Safety is included (₱0) for the project's own users and invited subcontractors.
+  // Field workers are billed on their own line, outside the lower of Premium or the parts.
+  // A Construction site: Safety is included for up to construction.safety_users users (own users, field workers and
+  // invited subcontractors all count), then construction.extra_safety_user per user.
   function updateCalc() {
     var calc = doc.getElementById('calc');
     if (!calc || !PRICES) return;
-    var u = num('calc-users'), s = num('calc-subs');
+    var u = num('calc-users'), s = num('calc-subs'), fw = num('calc-fw');
     var lines;
     if (ticked('calc-cx')) {
-      lines = [['Safety on a Construction site, ' + plural(u, 'user') + ' (included)', 0],
-        [plural(s, 'invited subcontractor') + ' (included)', 0]];
+      var inc = p('construction.safety_users');
+      var all = u + s + fw;
+      var over = Math.max(0, all - inc);
+      lines = [['Safety on a Construction site, ' + plural(Math.min(all, inc), 'user') + ' (included)', 0],
+        [plural(over, 'user') + ' over ' + inc + ' × ' + peso(p('construction.extra_safety_user')), over * p('construction.extra_safety_user')]];
     } else {
       var guards = ticked('calc-sec') ? num('calc-guards') : 0;
       var guardExtra = Math.max(0, guards - p('safety.guards')) * p('safety.extra_guard');
@@ -280,6 +285,7 @@
       lines = [
         ['Premium, every part (' + Math.max(u, min) + ' × ' + peso(p('safety.premium_user')) + (guardExtra ? ' + extra guards' : '') + ')' + (premiumWins ? ', billed' : ''), premiumWins ? premium : 0, premium],
         ['Parts bought alone' + (premiumWins ? '' : ', billed'), premiumWins ? 0 : parts, parts],
+        [plural(fw, 'field worker') + ' × ' + peso(p('safety.field_worker')), fw * p('safety.field_worker')],
         [plural(s, 'invited subcontractor') + ' × ' + peso(p('safety.subcontractor')), s * p('safety.subcontractor')]
       ];
     }
@@ -312,7 +318,7 @@
       [sites + ' × ' + plural(more, 'extra user') + ' × ' + peso(p('eam.extra_user')), sites * more * p('eam.extra_user')]
     ]);
   }
-  // Construction: the first site, plus a price per extra site; Safety included for the project's own users.
+  // Construction: the first site, plus a price per extra site; Safety included up to construction.safety_users per site.
   var PIN_MAX = 12;
   var lastSites = 0;
   function updateCalcBuild() {
@@ -323,7 +329,7 @@
     renderCalc('calc-build-lines', 'calc-build-total', [
       ['First Construction site', p('construction.first_site')],
       [plural(more, 'extra site') + ' × ' + peso(p('construction.extra_site')), more * p('construction.extra_site')],
-      ['Safety (HSSE) for the project’s own users and invited subcontractors (included)', 0]
+      ['Safety (HSSE) for up to ' + p('construction.safety_users') + ' users at each site (included)', 0]
     ]);
     var pins = doc.getElementById('calc-build-pins');
     if (pins) {
